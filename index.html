@@ -1,0 +1,1943 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>熄灯前</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #000; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+
+  @keyframes fadeIn { to { opacity: 1; } }
+
+  #intro {
+    position: fixed; inset: 0; background: #000;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100; cursor: pointer;
+    transition: opacity 0.6s ease;
+  }
+  #intro .line {
+    color: #fff; font-size: 20px; letter-spacing: 1px;
+    text-align: center; line-height: 1.8; padding: 0 24px;
+    opacity: 0; animation: fadeIn 1.6s ease forwards;
+  }
+  #intro.hide { opacity: 0; pointer-events: none; }
+
+  #phone {
+    position: fixed; inset: 0;
+    display: none;
+    align-items: center; justify-content: center;
+    background: #111;
+  }
+  .phone-frame {
+    width: 390px; height: 844px; max-width: 100vw; max-height: 100vh;
+    background: #ededed; position: relative;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 0 40px rgba(0,0,0,0.8);
+  }
+  @media (max-width: 420px) {
+    .phone-frame { width: 100vw; height: 100vh; box-shadow: none; }
+  }
+
+  .status-bar {
+    height: 44px; flex: 0 0 44px;
+    background: #ededed;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px; font-size: 14px; font-weight: 600; color: #000;
+    position: relative; z-index: 10;
+  }
+  .status-bar .time { font-weight: 700; }
+  .status-bar .right { display: flex; align-items: center; gap: 6px; }
+  .battery {
+    width: 24px; height: 12px; border: 1.5px solid #000; border-radius: 3px;
+    position: relative; display: inline-block;
+  }
+  .battery::after {
+    content: ""; position: absolute; right: -4px; top: 3px;
+    width: 2px; height: 4px; background: #000; border-radius: 0 1px 1px 0;
+  }
+  .battery-fill {
+    position: absolute; left: 1px; top: 1px; bottom: 1px;
+    width: 85%; background: #000; border-radius: 1px;
+  }
+
+  .chat-header {
+    height: 48px; flex: 0 0 48px;
+    background: #ededed;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; font-weight: 600; color: #000;
+    border-bottom: 1px solid #d9d9d9;
+    position: relative; z-index: 10;
+  }
+  .chat-header .back {
+    position: absolute; left: 12px; font-size: 26px; color: #000;
+    font-weight: 400; opacity: 0.8; cursor: pointer;
+    padding: 0 10px; line-height: 1;
+  }
+
+  #chatScroll {
+    flex: 1 1 auto; overflow-y: auto; overflow-x: hidden;
+    padding: 12px 12px 20px;
+    -webkit-overflow-scrolling: touch;
+    position: relative;
+  }
+  #hiddenHistory { height: 0; overflow: hidden; transition: height 0.45s ease; }
+  #hiddenHistory.open { height: auto; }
+
+  .time-divider {
+    text-align: center; font-size: 12px; color: #999;
+    margin: 10px 0 14px;
+  }
+
+  .msg-row {
+    display: flex; margin-bottom: 14px;
+    align-items: flex-start;
+    animation: msgIn 0.25s ease;
+  }
+  @keyframes msgIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .msg-row.me { flex-direction: row-reverse; }
+
+  .avatar {
+    width: 38px; height: 38px; border-radius: 6px;
+    flex: 0 0 38px; display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 700; color: #fff;
+    margin: 0 8px;
+  }
+  .avatar.me { background: #4a90d9; }
+  .avatar.other { background: #7a8b5a; }
+  .avatar.pangzi { background: #c98b3a; }
+  .avatar.luhu { background: #8a5ac9; }
+
+  .bubble {
+    max-width: 70%;
+    padding: 9px 13px;
+    border-radius: 6px;
+    font-size: 15px; line-height: 1.45;
+    color: #000;
+    background: #fff;
+    position: relative;
+    word-break: break-word;
+  }
+  .msg-row.me .bubble { background: #95ec69; }
+  .bubble::before {
+    content: ""; position: absolute; top: 12px;
+    width: 0; height: 0; border: 6px solid transparent;
+  }
+  .msg-row.other .bubble::before { left: -11px; border-right-color: #fff; }
+  .msg-row.me .bubble::before { right: -11px; border-left-color: #95ec69; }
+
+  .input-bar {
+    flex: 0 0 56px; height: 56px;
+    background: #f7f7f7;
+    border-top: 1px solid #d9d9d9;
+    display: flex; align-items: center; gap: 8px;
+    padding: 0 10px;
+    pointer-events: none;
+    opacity: 0.95;
+  }
+  .input-bar .icon {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 1.5px solid #888; flex: 0 0 28px;
+  }
+  .input-bar .field {
+    flex: 1 1 auto; height: 36px; background: #fff;
+    border-radius: 6px; border: 1px solid #ddd;
+  }
+
+  #tapHint {
+    position: absolute; left: 0; right: 0; bottom: 70px;
+    text-align: center; font-size: 13px; color: #666;
+    pointer-events: none; z-index: 20;
+    animation: hintPulse 1.6s ease-in-out infinite;
+  }
+  @keyframes hintPulse {
+    0%,100% { opacity: 0.35; }
+    50% { opacity: 0.9; }
+  }
+  #tapHint.hidden { display: none; }
+
+  #wechatHome {
+    position: absolute; inset: 0;
+    background: #ededed;
+    display: none;
+    flex-direction: column;
+    z-index: 30;
+  }
+  .home-header {
+    height: 44px; flex: 0 0 44px;
+    background: #ededed;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; font-weight: 600; color: #000;
+    border-bottom: 1px solid #d9d9d9;
+  }
+  .contact-list {
+    flex: 1 1 auto; overflow-y: auto;
+    background: #fff;
+  }
+  .contact-item {
+    display: flex; align-items: center;
+    padding: 12px 16px;
+    border-bottom: 1px solid #eee;
+    cursor: pointer;
+    background: #fff;
+    position: relative;
+  }
+  .contact-item:active { background: #e5e5e5; }
+  .contact-avatar {
+    width: 44px; height: 44px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; font-weight: 700; color: #fff;
+    margin-right: 12px; flex: 0 0 44px;
+  }
+  .contact-name { font-size: 16px; color: #000; font-weight: 500; }
+  .contact-preview { font-size: 13px; color: #999; margin-top: 3px; }
+  .contact-info { flex: 1 1 auto; overflow: hidden; }
+
+  .contact-unread {
+    position: absolute; right: 16px; top: 50%;
+    transform: translateY(-50%);
+    width: 9px; height: 9px; border-radius: 50%;
+    background: #fa5151;
+    display: none;
+  }
+  .contact-unread.show { display: block; }
+
+  .tab-bar {
+    flex: 0 0 56px; height: 56px;
+    background: #f7f7f7;
+    border-top: 1px solid #d9d9d9;
+    display: flex;
+  }
+  .tab-item {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    font-size: 11px; color: #888;
+    position: relative;
+    cursor: pointer;
+  }
+  .tab-item.active { color: #07c160; }
+  .tab-icon { font-size: 20px; line-height: 1; margin-bottom: 2px; }
+  .red-dot {
+    position: absolute; top: 8px; right: 50%;
+    transform: translateX(20px);
+    width: 9px; height: 9px; border-radius: 50%;
+    background: #fa5151;
+    display: none;
+  }
+  .red-dot.show { display: block; }
+
+  #momentsTransition {
+    position: absolute; inset: 0;
+    background: #000;
+    display: none;
+    flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 40;
+    cursor: pointer;
+  }
+  .moments-trans-avatar {
+    width: 80px; height: 80px; border-radius: 12px;
+    background: #7a8b5a;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px; font-weight: 700; color: #fff;
+    animation: popIn 0.5s ease;
+  }
+  @keyframes popIn {
+    from { transform: scale(0.6); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .moments-trans-text {
+    color: #fff; font-size: 15px; margin-top: 18px;
+    opacity: 0; animation: fadeIn 0.8s ease 0.4s forwards;
+  }
+
+  #momentsPage {
+    position: absolute; inset: 0;
+    background: #fff;
+    display: none;
+    flex-direction: column;
+    z-index: 45;
+  }
+  .moments-header {
+    height: 44px; flex: 0 0 44px;
+    background: #ededed;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; font-weight: 600; color: #000;
+    border-bottom: 1px solid #d9d9d9;
+    position: relative;
+  }
+  .moments-header .back {
+    position: absolute; left: 12px; font-size: 26px; color: #000;
+    cursor: pointer; padding: 0 10px; line-height: 1;
+  }
+  .moments-list {
+    flex: 1 1 auto; overflow-y: auto;
+    padding: 16px;
+  }
+  .moment-item { display: flex; margin-bottom: 24px; }
+  .moment-avatar {
+    width: 44px; height: 44px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; font-weight: 700; color: #fff;
+    margin-right: 12px; flex: 0 0 44px;
+  }
+  .moment-content { flex: 1 1 auto; }
+  .moment-name { font-size: 15px; color: #576b95; font-weight: 600; }
+  .moment-text { font-size: 15px; color: #000; margin-top: 4px; line-height: 1.5; }
+  .moment-time { font-size: 12px; color: #999; margin-top: 6px; }
+
+  #ending {
+    position: fixed; inset: 0; background: #000;
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 100;
+    cursor: pointer;
+  }
+  #ending .line {
+    color: #fff; font-size: 20px; letter-spacing: 1px;
+    text-align: center; line-height: 1.9; padding: 0 24px;
+    opacity: 0; animation: fadeIn 1.6s ease forwards;
+  }
+
+  #nightScene {
+    position: fixed; inset: 0; background: #000;
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 90;
+    cursor: pointer;
+  }
+  #nightScene .line {
+    color: #fff; font-size: 20px; letter-spacing: 1px;
+    text-align: center; line-height: 1.9; padding: 0 24px;
+    opacity: 0; animation: fadeIn 1.2s ease forwards;
+  }
+  #nightScene .step-line { display: none; }
+  #nightScene .step-line.show { display: block; }
+
+  #doorScene {
+    position: fixed; inset: 0; background: #050505;
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 85;
+    cursor: pointer;
+  }
+  .door-frame {
+    width: 280px; height: 520px;
+    background: #1a1a1a;
+    border: 10px solid #2a2a2a;
+    border-radius: 4px;
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 60px rgba(0,0,0,0.9);
+  }
+  .door-glass {
+    width: 140px; height: 220px;
+    background: #000;
+    border: 6px solid #2a2a2a;
+    border-radius: 3px;
+    position: relative;
+    overflow: hidden;
+    transition: background 0.6s ease;
+  }
+  .door-glass.look-out { background: #050505; }
+  .door-glass::after {
+    content: "";
+    position: absolute; inset: 0;
+    box-shadow: inset 0 0 40px rgba(0,0,0,0.9);
+    pointer-events: none;
+  }
+
+  #corridorView {
+    position: fixed; inset: 0;
+    background: #020202;
+    display: none;
+    z-index: 86;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .corridor-green {
+    position: absolute;
+    left: 50%; top: 42%;
+    transform: translate(-50%, -50%);
+    width: 120px; height: 70px;
+    background: radial-gradient(circle, rgba(40,255,120,0.55) 0%, rgba(20,120,60,0.25) 40%, rgba(0,0,0,0) 70%);
+    filter: blur(2px);
+    animation: greenPulse 2.4s ease-in-out infinite;
+  }
+  @keyframes greenPulse {
+    0%,100% { opacity: 0.55; }
+    50% { opacity: 0.9; }
+  }
+  .corridor-sign {
+    position: absolute;
+    left: 50%; top: 36%;
+    transform: translate(-50%, -50%);
+    color: #4dff8a;
+    font-size: 12px;
+    letter-spacing: 2px;
+    opacity: 0.75;
+    text-shadow: 0 0 8px rgba(60,255,130,0.8);
+  }
+  .corridor-wall-left, .corridor-wall-right {
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 22%;
+    background: linear-gradient(to right, #0a0a0a, #000);
+  }
+  .corridor-wall-left { left: 0; }
+  .corridor-wall-right { right: 0; transform: scaleX(-1); }
+
+  #corridorMonologue {
+    position: fixed; inset: 0;
+    background: #000;
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 87;
+    cursor: pointer;
+  }
+  #corridorMonologue .line {
+    color: #fff; font-size: 20px; letter-spacing: 1px;
+    text-align: center; line-height: 1.9; padding: 0 24px;
+    opacity: 0; animation: fadeIn 1.2s ease forwards;
+  }
+
+  #phoneOutro {
+    position: fixed; inset: 0;
+    background: #000;
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 88;
+    cursor: pointer;
+  }
+  #phoneOutro .line {
+    color: #fff; font-size: 20px; letter-spacing: 1px;
+    text-align: center; line-height: 1.9; padding: 0 24px;
+    opacity: 0; animation: fadeIn 1.2s ease forwards;
+  }
+
+  #pangziNightMessages { display: none; }
+  #pangziNightMessages.show { display: block; }
+
+  #pangziLateMessages .msg-row { display: none; }
+  #pangziLateMessages .msg-row.show { display: flex; }
+
+  #luhuLateMessages .msg-row { display: none; }
+  #luhuLateMessages .msg-row.show { display: flex; }
+
+  #pangziNoonMessages .msg-row { display: none; }
+  #pangziNoonMessages .msg-row.show { display: flex; }
+
+  #luhuNoonMessages .msg-row { display: none; }
+  #luhuNoonMessages .msg-row.show { display: flex; }
+
+  .link-text {
+    color: #4a90d9;
+    text-decoration: underline;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  #passwordPage, #downPasswordPage {
+    position: fixed; inset: 0;
+    background: #000;
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 95;
+  }
+  #downPasswordPage { z-index: 99; }
+
+  .password-box {
+    width: 320px;
+    background: #111;
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 28px 24px;
+    text-align: center;
+  }
+  .password-box .p-title {
+    color: #fff; font-size: 18px; font-weight: 600;
+    margin-bottom: 8px;
+  }
+  .password-box .p-hint {
+    color: #888; font-size: 13px; margin-bottom: 18px;
+  }
+  .password-box input {
+    width: 100%;
+    height: 44px;
+    background: #1a1a1a;
+    border: 1px solid #444;
+    border-radius: 6px;
+    color: #fff;
+    font-size: 20px;
+    text-align: center;
+    letter-spacing: 6px;
+    outline: none;
+    margin-bottom: 14px;
+  }
+  .password-box input:focus { border-color: #4a90d9; }
+  .password-box button {
+    width: 100%;
+    height: 42px;
+    background: #4a90d9;
+    border: none;
+    border-radius: 6px;
+    color: #fff;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  .password-box button:active { background: #3a7ab9; }
+  .password-error {
+    color: #fa5151;
+    font-size: 13px;
+    margin-top: 12px;
+    min-height: 18px;
+  }
+  .password-back {
+    margin-top: 14px;
+    color: #8ab4e0;
+    font-size: 14px;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+  .password-back:active { color: #cfe4ff; }
+
+  #surveyPage {
+    position: fixed; inset: 0;
+    background: #0a1a2f;
+    display: none;
+    z-index: 96;
+    overflow-y: auto;
+    padding: 30px 20px 60px;
+  }
+  .survey-inner {
+    max-width: 640px;
+    margin: 0 auto;
+    color: #e8e8e8;
+    font-size: 15px;
+    line-height: 1.9;
+  }
+  .survey-title {
+    text-align: center;
+    color: #000;
+    font-size: 24px;
+    font-weight: 800;
+    background: #fff;
+    padding: 10px 0;
+    margin-bottom: 24px;
+    letter-spacing: 2px;
+  }
+  .survey-inner h2 {
+    font-size: 17px;
+    color: #9fc7ff;
+    margin: 22px 0 8px;
+    font-weight: 700;
+  }
+  .survey-inner p {
+    margin: 4px 0;
+    color: #d8e2ef;
+  }
+  .survey-inner .kv {
+    display: flex;
+    gap: 12px;
+    color: #d8e2ef;
+  }
+  .survey-inner .kv .k {
+    flex: 0 0 110px;
+    color: #9fc7ff;
+  }
+  .survey-code {
+    margin-top: 10px;
+    font-family: monospace;
+    color: #cfe4ff;
+    letter-spacing: 1px;
+  }
+
+  .survey-search-btn {
+    margin: 30px auto 0;
+    width: 200px;
+    height: 46px;
+    background: #16324f;
+    border: 1px solid #3a6a9a;
+    border-radius: 8px;
+    color: #cfe4ff;
+    font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    letter-spacing: 2px;
+  }
+  .survey-search-btn:active { background: #1d4066; }
+
+  .back-to-chat-btn {
+    margin: 18px auto 0;
+    width: 200px;
+    height: 42px;
+    background: #222;
+    border: 1px solid #555;
+    border-radius: 8px;
+    color: #ccc;
+    font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .back-to-chat-btn:active { background: #333; }
+
+  #searchPage {
+    position: fixed; inset: 0;
+    background: #0a1a2f;
+    display: none;
+    z-index: 97;
+    overflow-y: auto;
+    padding: 30px 20px 60px;
+  }
+  .search-inner { max-width: 640px; margin: 0 auto; }
+  .search-top {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .search-title { color: #9fc7ff; font-size: 18px; font-weight: 700; }
+  .search-back-survey {
+    color: #9fc7ff; font-size: 14px; cursor: pointer;
+    border: 1px solid #3a6a9a; padding: 6px 12px;
+    border-radius: 6px; background: #16324f;
+  }
+  .search-back-survey:active { background: #1d4066; }
+  .search-bar { display: flex; gap: 8px; margin-bottom: 8px; }
+  .search-bar input {
+    flex: 1 1 auto; height: 42px; background: #102a44;
+    border: 1px solid #3a6a9a; border-radius: 6px;
+    color: #e8e8e8; font-size: 15px; padding: 0 12px; outline: none;
+  }
+  .search-bar input:focus { border-color: #6aa8e0; }
+  .search-bar button {
+    width: 80px; height: 42px; background: #3a6a9a;
+    border: none; border-radius: 6px; color: #fff;
+    font-size: 15px; cursor: pointer;
+  }
+  .search-bar button:active { background: #2c5480; }
+  .search-msg { color: #ffb3b3; font-size: 13px; min-height: 18px; margin-bottom: 12px; }
+  .search-results { margin-top: 10px; }
+  .search-result-item {
+    background: #102a44; border: 1px solid #2c4f72;
+    border-radius: 8px; padding: 14px 16px; margin-bottom: 12px;
+    cursor: pointer;
+  }
+  .search-result-item:active { background: #163a5c; }
+  .search-result-title { color: #cfe4ff; font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+  .search-result-sub { color: #7fa8cc; font-size: 12px; }
+
+  #articlePage {
+    position: fixed; inset: 0;
+    background: #0a1a2f;
+    display: none;
+    z-index: 98;
+    overflow-y: auto;
+    padding: 30px 20px 60px;
+  }
+  .article-inner {
+    max-width: 640px; margin: 0 auto;
+    color: #e8e8e8; font-size: 15px; line-height: 1.9;
+  }
+  .article-title {
+    color: #cfe4ff; font-size: 20px; font-weight: 700;
+    margin-bottom: 16px; text-align: center;
+  }
+  .article-text { color: #d8e2ef; white-space: pre-wrap; }
+  .article-time { color: #7fa8cc; font-size: 13px; margin-top: 18px; text-align: right; }
+  .article-back-search {
+    margin: 24px auto 0; width: 200px; height: 42px;
+    background: #16324f; border: 1px solid #3a6a9a;
+    border-radius: 8px; color: #cfe4ff; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .article-back-search:active { background: #1d4066; }
+
+  #darkRedPage {
+    position: fixed; inset: 0;
+    background: #2a0505;
+    display: none;
+    z-index: 98;
+    overflow-y: auto;
+    padding: 30px 20px 60px;
+  }
+  .darkred-inner {
+    max-width: 640px; margin: 0 auto;
+    color: #f0d8d8; font-size: 15px; line-height: 1.9;
+  }
+  .darkred-title {
+    color: #ffb3b3; font-size: 20px; font-weight: 700;
+    margin-bottom: 16px; text-align: center;
+  }
+  .darkred-text { color: #e8c8c8; white-space: pre-wrap; }
+  .darkred-time { color: #c98a8a; font-size: 13px; margin-top: 18px; text-align: right; }
+  .darkred-back-search {
+    margin: 24px auto 0; width: 200px; height: 42px;
+    background: #4a1010; border: 1px solid #8a3030;
+    border-radius: 8px; color: #ffd0d0; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .darkred-back-search:active { background: #5c1616; }
+
+  #luhuBlackScreen {
+    position: fixed; inset: 0;
+    background: #000;
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 100;
+    cursor: pointer;
+  }
+  #luhuBlackScreen .line {
+    color: #fff; font-size: 20px; letter-spacing: 1px;
+    text-align: center; line-height: 1.9; padding: 0 24px;
+  }
+
+  .noodle-image {
+    width: 200px;
+    height: 140px;
+    border-radius: 6px;
+    margin: 4px 0;
+    background: #fff;
+    border: 1px solid #ddd;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .noodle-image svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .system-hint {
+    text-align: center;
+    font-size: 13px;
+    color: #888;
+    margin: 10px 0;
+    animation: msgIn 0.25s ease;
+  }
+
+  #pangziReplyBar {
+    flex: 0 0 56px; height: 56px;
+    background: #f7f7f7;
+    border-top: 1px solid #d9d9d9;
+    display: none;
+    align-items: center; gap: 8px;
+    padding: 0 10px;
+    z-index: 40;
+  }
+  #pangziReplyInput {
+    flex: 1 1 auto;
+    height: 36px;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 0 10px;
+    font-size: 15px;
+    outline: none;
+  }
+  #pangziReplySend {
+    width: 64px; height: 36px;
+    background: #07c160;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  #pangziReplySend:active { background: #06a850; }
+
+  #trapEnding {
+    position: fixed; inset: 0;
+    background: #2a0505;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 120;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 1.5s ease;
+    pointer-events: none;
+  }
+  #trapEnding.show {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .trap-title-en {
+    color: #ff4d4d;
+    font-family: "Impact", "Arial Black", "Courier New", monospace;
+    font-size: 34px;
+    font-weight: 900;
+    letter-spacing: 4px;
+    text-align: center;
+    text-shadow: 0 0 18px rgba(255,60,60,0.7);
+    line-height: 1.4;
+    padding: 0 20px;
+  }
+  .trap-title-cn {
+    color: #ffb3b3;
+    font-size: 18px;
+    letter-spacing: 3px;
+    margin-top: 10px;
+    text-align: center;
+  }
+  .trap-credit {
+    position: absolute;
+    bottom: 60px; left: 0; right: 0;
+    text-align: center;
+    color: #d8a0a0;
+    font-size: 14px;
+    letter-spacing: 2px;
+  }
+  .replay-btn {
+    margin-top: 40px;
+    width: 180px; height: 46px;
+    background: #4a1010;
+    border: 1px solid #a04040;
+    border-radius: 8px;
+    color: #ffd0d0;
+    font-size: 16px;
+    letter-spacing: 2px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .replay-btn:active { background: #5c1616; }
+
+  #chapterEnd {
+    position: fixed; inset: 0;
+    background: #000;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 120;
+  }
+  #chapterEnd .ch-title {
+    color: #fff;
+    font-size: 24px;
+    letter-spacing: 4px;
+    text-align: center;
+  }
+  #chapterEnd .ch-sub {
+    color: #aaa;
+    font-size: 14px;
+    letter-spacing: 2px;
+    margin-top: 18px;
+    text-align: center;
+  }
+  #chapterEnd .ch-credit {
+    position: absolute;
+    bottom: 60px; left: 0; right: 0;
+    text-align: center;
+    color: #888;
+    font-size: 13px;
+    letter-spacing: 2px;
+  }
+</style>
+</head>
+<body>
+
+<div id="intro">
+  <div class="line">程涵（我）：林艺怎么还没回来……发消息催催他吧</div>
+</div>
+
+<div id="phone">
+  <div class="phone-frame">
+
+    <div class="status-bar">
+      <span class="time">21:55</span>
+      <span class="right">
+        <span style="font-size:12px;">85%</span>
+        <span class="battery"><span class="battery-fill"></span></span>
+      </span>
+    </div>
+
+    <div class="chat-header">
+      <span class="back" id="chatBack">‹</span>
+      林艺
+    </div>
+
+    <div id="chatScroll">
+      <div id="hiddenHistory">
+        <div class="time-divider">11/16 18:42</div>
+        <div class="msg-row other">
+          <div class="avatar other">艺</div>
+          <div class="bubble">上学好累啊……周末一定要叫胖子和路虎出去玩！</div>
+        </div>
+        <div class="msg-row other">
+          <div class="avatar other">艺</div>
+          <div class="bubble">我们的班级差的太远了，除了吃饭的时候其他时间都不容易碰到</div>
+        </div>
+        <div class="msg-row other">
+          <div class="avatar other">艺</div>
+          <div class="bubble">哈哈哈胖子吃不了辣，我只给他加了一点点！</div>
+        </div>
+      </div>
+
+      <div class="time-divider">11/16 21:55</div>
+      <div id="currentMessages"></div>
+    </div>
+
+    <div class="input-bar">
+      <div class="icon"></div>
+      <div class="field"></div>
+      <div class="icon"></div>
+    </div>
+
+    <div id="tapHint">（请点击屏幕）</div>
+
+    <div id="wechatHome">
+      <div class="home-header">微信</div>
+      <div class="contact-list">
+        <div class="contact-item" data-contact="linyi">
+          <div class="contact-avatar" style="background:#7a8b5a;">艺</div>
+          <div class="contact-info">
+            <div class="contact-name">林艺</div>
+            <div class="contact-preview" id="preview-linyi">要熄灯了，林艺你人呢！</div>
+          </div>
+        </div>
+        <div class="contact-item" data-contact="pangzi">
+          <div class="contact-avatar" style="background:#c98b3a;">胖</div>
+          <div class="contact-info">
+            <div class="contact-name">胖子</div>
+            <div class="contact-preview" id="preview-pangzi"></div>
+          </div>
+          <div class="contact-unread" id="unread-pangzi"></div>
+        </div>
+        <div class="contact-item" data-contact="luhu">
+          <div class="contact-avatar" style="background:#8a5ac9;">虎</div>
+          <div class="contact-info">
+            <div class="contact-name">路虎</div>
+            <div class="contact-preview" id="preview-luhu"></div>
+          </div>
+        </div>
+      </div>
+      <div class="tab-bar">
+        <div class="tab-item active"><div class="tab-icon">💬</div>微信</div>
+        <div class="tab-item"><div class="tab-icon">👤</div>通讯录</div>
+        <div class="tab-item" id="momentsTab">
+          <div class="tab-icon">🌐</div>朋友圈
+          <div class="red-dot" id="momentsRedDot"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="pangziPage" style="position:absolute;inset:0;background:#ededed;display:none;flex-direction:column;z-index:35;">
+      <div class="chat-header">
+        <span class="back" id="pangziBack">‹</span>
+        胖子
+      </div>
+      <div class="chat-scroll" id="pangziScroll" style="flex:1 1 auto;overflow-y:auto;padding:12px 12px 20px;">
+        <div class="time-divider">11/09 01:30</div>
+        <div class="msg-row other">
+          <div class="avatar pangzi">胖</div>
+          <div class="bubble">橙子，我感觉路虎有事瞒着我们……哎我睡不着</div>
+        </div>
+        <div class="msg-row me">
+          <div class="avatar me">涵</div>
+          <div class="bubble">啊，怎么回事？</div>
+        </div>
+        <div class="msg-row other">
+          <div class="avatar pangzi">胖</div>
+          <div class="bubble">下次当面跟你说，要不要来开黑啊</div>
+        </div>
+
+        <div id="pangziNightMessages">
+          <div class="time-divider">11/17 02:47</div>
+          <div class="msg-row other">
+            <div class="avatar pangzi">胖</div>
+            <div class="bubble">橙子在吗！</div>
+          </div>
+          <div class="msg-row other">
+            <div class="avatar pangzi">胖</div>
+            <div class="bubble">我看到林艺了！</div>
+          </div>
+
+          <div id="pangziLateMessages">
+            <div class="msg-row other">
+              <div class="avatar pangzi">胖</div>
+              <div class="bubble">他不是说他回家了吗，怎么还会在校园里？</div>
+            </div>
+            <div class="msg-row other">
+              <div class="avatar pangzi">胖</div>
+              <div class="bubble">来不及讲了，我翻墙跟出去看看！</div>
+            </div>
+            <div class="msg-row other">
+              <div class="avatar pangzi">胖</div>
+              <div class="bubble">对了路虎上次给我发了个链接，但是我没有看懂，……这小子应该知道些什么！</div>
+            </div>
+            <div class="msg-row other">
+              <div class="avatar pangzi">胖</div>
+              <div class="bubble">链接<span class="link-text" id="surveyLink">2026</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="pangziNoonMessages">
+          <div class="time-divider" id="pangziTime1234" style="display:none;">11/17 12:34</div>
+          <div class="msg-row other">
+            <div class="avatar pangzi">胖</div>
+            <div class="bubble">我昨晚追出去林艺就不见了，可能是我眼花看错了吧</div>
+          </div>
+          <div class="msg-row other">
+            <div class="avatar pangzi">胖</div>
+            <div class="bubble">
+              <div class="noodle-image">
+                <svg viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg">
+                  <rect width="200" height="140" fill="#f3e2c7"/>
+                  <ellipse cx="100" cy="80" rx="72" ry="42" fill="#ffffff"/>
+                  <ellipse cx="100" cy="80" rx="62" ry="34" fill="#b52a1a"/>
+                  <ellipse cx="100" cy="78" rx="54" ry="28" fill="#c93a1e"/>
+                  <path d="M55 78 Q100 60 145 78" stroke="#e8c36a" stroke-width="4" fill="none" stroke-linecap="round"/>
+                  <path d="M58 85 Q100 68 142 85" stroke="#e8c36a" stroke-width="4" fill="none" stroke-linecap="round"/>
+                  <path d="M62 92 Q100 76 138 92" stroke="#e8c36a" stroke-width="4" fill="none" stroke-linecap="round"/>
+                  <circle cx="82" cy="70" r="7" fill="#7a1a10"/>
+                  <circle cx="118" cy="74" r="6" fill="#7a1a10"/>
+                  <circle cx="100" cy="64" r="5" fill="#2f7a2f"/>
+                  <ellipse cx="100" cy="118" rx="58" ry="8" fill="rgba(0,0,0,0.08)"/>
+                </svg>
+              </div>
+            </div>
+          </div>
+          <div class="msg-row other">
+            <div class="avatar pangzi">胖</div>
+            <div class="bubble">我靠橙子这个面贼好吃，你快来！</div>
+          </div>
+        </div>
+
+        <div id="pangziTrapHint" class="system-hint" style="display:none;">系统提示：打出：“好，我马上来！”</div>
+      </div>
+
+      <div id="pangziReplyBar">
+        <input id="pangziReplyInput" type="text" placeholder="输入回复...">
+        <button id="pangziReplySend">发送</button>
+      </div>
+
+      <div class="input-bar" id="pangziDecorBar">
+        <div class="icon"></div>
+        <div class="field"></div>
+        <div class="icon"></div>
+      </div>
+    </div>
+
+    <div id="luhuPage" style="position:absolute;inset:0;background:#ededed;display:none;flex-direction:column;z-index:35;">
+      <div class="chat-header">
+        <span class="back" id="luhuBack">‹</span>
+        路虎
+      </div>
+      <div class="chat-scroll" id="luhuScroll" style="flex:1 1 auto;overflow-y:auto;padding:12px 12px 20px;">
+        <div class="time-divider">11/07 18:42</div>
+        <div class="msg-row other">
+          <div class="avatar luhu">虎</div>
+          <div class="bubble">我到了，你搁哪呢</div>
+        </div>
+        <div class="msg-row other">
+          <div class="avatar luhu">虎</div>
+          <div class="bubble">没事我看到你了，走走走撸串去</div>
+        </div>
+
+        <div id="luhuLateMessages">
+          <div class="time-divider" id="luhuTime0301" style="display:none;">11/17 03:01</div>
+          <div class="msg-row me">
+            <div class="avatar me">涵</div>
+            <div class="bubble">急事，醒着没，胖子说看到林艺去追了！</div>
+          </div>
+          <div class="msg-row me">
+            <div class="avatar me">涵</div>
+            <div class="bubble">在吗</div>
+          </div>
+          <div class="msg-row me">
+            <div class="avatar me">涵</div>
+            <div class="bubble">在吗</div>
+          </div>
+        </div>
+
+        <div id="luhuNoonMessages">
+          <div class="time-divider" id="luhuTime1238" style="display:none;">11/17 12:38</div>
+          <div class="msg-row other">
+            <div class="avatar luhu">虎</div>
+            <div class="bubble">胖子是不是找你了，别去！</div>
+          </div>
+          <div class="msg-row me">
+            <div class="avatar me">涵</div>
+            <div class="bubble">没去呢，我发现不对了</div>
+          </div>
+          <div class="msg-row other">
+            <div class="avatar luhu">虎</div>
+            <div class="bubble">那就好</div>
+          </div>
+          <div class="msg-row me">
+            <div class="avatar me">涵</div>
+            <div class="bubble">我能不能问你件事</div>
+          </div>
+          <div class="msg-row me">
+            <div class="avatar me">涵</div>
+            <div class="bubble">我们学校的地下室里有什么？</div>
+          </div>
+          <div class="msg-row me">
+            <div class="avatar me">涵</div>
+            <div class="bubble">真正的胖子和林艺现在还好吗</div>
+          </div>
+          <div class="msg-row other">
+            <div class="avatar luhu">虎</div>
+            <div class="bubble">你知道这个了……哎，其实我也还在调查</div>
+          </div>
+          <div class="msg-row other">
+            <div class="avatar luhu">虎</div>
+            <div class="bubble">总之你要小心身边人，也不要都信我！</div>
+          </div>
+        </div>
+      </div>
+      <div class="input-bar">
+        <div class="icon"></div>
+        <div class="field"></div>
+        <div class="icon"></div>
+      </div>
+    </div>
+
+    <div id="momentsTransition">
+      <div class="moments-trans-avatar">艺</div>
+      <div class="moments-trans-text">林艺 发布了朋友圈</div>
+    </div>
+
+    <div id="momentsPage">
+      <div class="moments-header">
+        <span class="back" id="momentsBack">‹</span>
+        朋友圈
+      </div>
+      <div class="moments-list">
+        <div class="moment-item">
+          <div class="moment-avatar" style="background:#7a8b5a;">艺</div>
+          <div class="moment-content">
+            <div class="moment-name">林艺</div>
+            <div class="moment-text">好累啊，还一不小心把脚崴了，请假被父母接回家咯，你们就接着上学吧哈哈哈哈</div>
+            <div class="moment-time">22:03</div>
+          </div>
+        </div>
+        <div class="moment-item">
+          <div class="moment-avatar" style="background:#8a5ac9;">虎</div>
+          <div class="moment-content">
+            <div class="moment-name">路虎</div>
+            <div class="moment-text">😔</div>
+            <div class="moment-time">16:21</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div id="ending">
+  <div class="line">程涵（我）：原来是这样吗，没出事就好，但是林艺给我发的消息是怎么回事……时间不早了，我还是先睡觉吧</div>
+</div>
+
+<div id="nightScene">
+  <div class="line step-line" id="nightLine1">时间：02:47　我：好渴啊</div>
+  <div class="line step-line" id="nightLine2">我：坏了，杯子里没水了！</div>
+  <div class="line step-line" id="nightLine3">我：悄悄出去接水应该不会被发现吧……</div>
+</div>
+
+<div id="doorScene">
+  <div class="door-frame">
+    <div class="door-glass" id="doorGlass"></div>
+  </div>
+</div>
+
+<div id="corridorView">
+  <div class="corridor-wall-left"></div>
+  <div class="corridor-wall-right"></div>
+  <div class="corridor-green"></div>
+  <div class="corridor-sign">安全出口</div>
+</div>
+
+<div id="corridorMonologue">
+  <div class="line">我：不行，太黑了，而且万一吵醒别人了怎么办？</div>
+</div>
+
+<div id="phoneOutro">
+  <div class="line">（掏出手机）</div>
+</div>
+
+<div id="passwordPage">
+  <div class="password-box">
+    <div class="p-title">请输入密码</div>
+    <div class="p-hint">四位密码</div>
+    <input id="passwordInput" type="text" maxlength="4" inputmode="numeric" autocomplete="off">
+    <button id="passwordSubmit">确定</button>
+    <div class="password-error" id="passwordError"></div>
+    <div class="password-back" id="passwordBack">返回</div>
+  </div>
+</div>
+
+<div id="surveyPage">
+  <div class="survey-inner">
+    <div class="survey-title">白水高中调查表</div>
+
+    <h2>一、调查说明</h2>
+    <p>本调查表旨在全面了解普通高中的办学情况，为学校改进和相关部门决策提供参考依据。</p>
+
+    <h2>二、学校基本情况</h2>
+    <div class="kv"><span class="k">学校名称</span><span>白水中学</span></div>
+    <div class="kv"><span class="k">学校地址</span><span>XX市XX区XX路128号</span></div>
+    <div class="kv"><span class="k">建校时间</span><span>1985年</span></div>
+    <div class="kv"><span class="k">学校性质</span><span>☑公办 □民办 □其他______</span></div>
+    <div class="kv"><span class="k">学校等级</span><span>□省级示范 □市级示范 ☑普通高中 □其他______</span></div>
+    <div class="kv"><span class="k">占地面积</span><span>68,000平方米</span></div>
+    <div class="kv"><span class="k">建筑面积</span><span>32,000平方米</span></div>
+    <div class="kv"><span class="k">校长姓名</span><span>张建国</span></div>
+    <div class="kv"><span class="k">联系电话</span><span>138XXXX9653</span></div>
+
+    <h2>三、学校地图</h2>
+    <div class="survey-code">BSB-1_01</div>
+
+    <div class="survey-search-btn" id="toSearchBtn">搜索引擎</div>
+    <div class="back-to-chat-btn" id="backToChatBtn">返回聊天</div>
+  </div>
+</div>
+
+<div id="searchPage">
+  <div class="search-inner">
+    <div class="search-top">
+      <div class="search-title">搜索引擎</div>
+      <div class="search-back-survey" id="backToSurveyBtn">返回调查表</div>
+    </div>
+    <div class="search-bar">
+      <input id="searchInput" type="text" placeholder="输入关键词">
+      <button id="searchBtn">搜索</button>
+    </div>
+    <div class="search-msg" id="searchMsg"></div>
+    <div class="search-results" id="searchResults"></div>
+  </div>
+</div>
+
+<div id="articlePage">
+  <div class="article-inner">
+    <div class="article-title" id="articleTitle"></div>
+    <div class="article-text" id="articleText"></div>
+    <div class="article-time" id="articleTime"></div>
+    <div class="article-back-search" id="backToSearchBtn1">返回搜索引擎</div>
+  </div>
+</div>
+
+<div id="darkRedPage">
+  <div class="darkred-inner">
+    <div class="darkred-title">UM0p白水中学调查组</div>
+    <div class="darkred-text" id="darkRedText"></div>
+    <div class="darkred-time">2026.09.05</div>
+    <div class="darkred-back-search" id="backToSearchBtn2">返回搜索引擎</div>
+  </div>
+</div>
+
+<div id="downPasswordPage">
+  <div class="password-box">
+    <div class="p-title">请输入密码</div>
+    <div class="p-hint">请输入访问密码</div>
+    <input id="downPasswordInput" type="text" maxlength="12" autocomplete="off">
+    <button id="downPasswordSubmit">确定</button>
+    <div class="password-error" id="downPasswordError"></div>
+    <div class="password-back" id="downPasswordBack">返回</div>
+  </div>
+</div>
+
+<div id="luhuBlackScreen">
+  <div class="line">程涵（我）：算了，对方应该已经睡了，我也睡吧，明天再说</div>
+</div>
+
+<div id="trapEnding">
+  <div class="trap-title-en">ENDING 1:<br>YOU HAVE BEEN REPLACED</div>
+  <div class="trap-title-cn">结局1：你已被替代</div>
+  <div class="trap-credit">制作by今心青</div>
+  <div class="replay-btn" id="trapReplayBtn">重新开始</div>
+</div>
+
+<div id="chapterEnd">
+  <div class="ch-title">白水中学第一章·完</div>
+  <div class="ch-sub">第二章正在制作中</div>
+  <div class="ch-credit">制作by今心青</div>
+  <div class="replay-btn" id="chapterReplayBtn">重新开始</div>
+</div>
+
+<script>
+(function () {
+  const intro = document.getElementById('intro');
+  const phone = document.getElementById('phone');
+  const chatScroll = document.getElementById('chatScroll');
+  const hiddenHistory = document.getElementById('hiddenHistory');
+  const currentMessages = document.getElementById('currentMessages');
+  const tapHint = document.getElementById('tapHint');
+
+  const wechatHome = document.getElementById('wechatHome');
+  const pangziPage = document.getElementById('pangziPage');
+  const luhuPage = document.getElementById('luhuPage');
+  const momentsTransition = document.getElementById('momentsTransition');
+  const momentsPage = document.getElementById('momentsPage');
+  const ending = document.getElementById('ending');
+
+  const chatBack = document.getElementById('chatBack');
+  const pangziBack = document.getElementById('pangziBack');
+  const luhuBack = document.getElementById('luhuBack');
+  const momentsBack = document.getElementById('momentsBack');
+
+  const momentsTab = document.getElementById('momentsTab');
+  const momentsRedDot = document.getElementById('momentsRedDot');
+
+  const previewLinyi = document.getElementById('preview-linyi');
+  const previewPangzi = document.getElementById('preview-pangzi');
+  const previewLuhu = document.getElementById('preview-luhu');
+  const unreadPangzi = document.getElementById('unread-pangzi');
+  const pangziNightMessages = document.getElementById('pangziNightMessages');
+  const pangziLateMessages = document.getElementById('pangziLateMessages');
+  const pangziNoonMessages = document.getElementById('pangziNoonMessages');
+  const pangziScroll = document.getElementById('pangziScroll');
+  const surveyLink = document.getElementById('surveyLink');
+
+  const luhuLateMessages = document.getElementById('luhuLateMessages');
+  const luhuNoonMessages = document.getElementById('luhuNoonMessages');
+  const luhuScroll = document.getElementById('luhuScroll');
+  const luhuBlackScreen = document.getElementById('luhuBlackScreen');
+
+  const luhuTime0301 = document.getElementById('luhuTime0301');
+  const luhuTime1238 = document.getElementById('luhuTime1238');
+  const pangziTime1234 = document.getElementById('pangziTime1234');
+
+  const nightScene = document.getElementById('nightScene');
+  const nightLine1 = document.getElementById('nightLine1');
+  const nightLine2 = document.getElementById('nightLine2');
+  const nightLine3 = document.getElementById('nightLine3');
+  const doorScene = document.getElementById('doorScene');
+  const doorGlass = document.getElementById('doorGlass');
+  const corridorView = document.getElementById('corridorView');
+  const corridorMonologue = document.getElementById('corridorMonologue');
+  const phoneOutro = document.getElementById('phoneOutro');
+
+  const passwordPage = document.getElementById('passwordPage');
+  const passwordInput = document.getElementById('passwordInput');
+  const passwordSubmit = document.getElementById('passwordSubmit');
+  const passwordError = document.getElementById('passwordError');
+  const passwordBack = document.getElementById('passwordBack');
+  const surveyPage = document.getElementById('surveyPage');
+
+  const toSearchBtn = document.getElementById('toSearchBtn');
+  const backToChatBtn = document.getElementById('backToChatBtn');
+  const searchPage = document.getElementById('searchPage');
+  const backToSurveyBtn = document.getElementById('backToSurveyBtn');
+  const searchInput = document.getElementById('searchInput');
+  const searchBtn = document.getElementById('searchBtn');
+  const searchMsg = document.getElementById('searchMsg');
+  const searchResults = document.getElementById('searchResults');
+  const articlePage = document.getElementById('articlePage');
+  const articleTitle = document.getElementById('articleTitle');
+  const articleText = document.getElementById('articleText');
+  const articleTime = document.getElementById('articleTime');
+  const backToSearchBtn1 = document.getElementById('backToSearchBtn1');
+  const darkRedPage = document.getElementById('darkRedPage');
+  const darkRedText = document.getElementById('darkRedText');
+  const backToSearchBtn2 = document.getElementById('backToSearchBtn2');
+  const downPasswordPage = document.getElementById('downPasswordPage');
+  const downPasswordInput = document.getElementById('downPasswordInput');
+  const downPasswordSubmit = document.getElementById('downPasswordSubmit');
+  const downPasswordError = document.getElementById('downPasswordError');
+  const downPasswordBack = document.getElementById('downPasswordBack');
+
+  const pangziTrapHint = document.getElementById('pangziTrapHint');
+  const pangziReplyBar = document.getElementById('pangziReplyBar');
+  const pangziReplyInput = document.getElementById('pangziReplyInput');
+  const pangziReplySend = document.getElementById('pangziReplySend');
+  const pangziDecorBar = document.getElementById('pangziDecorBar');
+
+  const trapEnding = document.getElementById('trapEnding');
+  const trapReplayBtn = document.getElementById('trapReplayBtn');
+  const chapterEnd = document.getElementById('chapterEnd');
+  const chapterReplayBtn = document.getElementById('chapterReplayBtn');
+
+  const script = [
+    { who: 'me',    text: '要熄灯了，林艺你人呢！' },
+    { who: 'other', text: '程涵？你不是……' },
+    { who: 'other', text: '别相信！！' },
+    { who: 'me',    text: '发生什么事了，我怎么了' },
+    { who: 'me',    text: '林艺，林艺？' }
+  ];
+  let step = 0;
+
+  const visited = { linyi: false, pangzi: false, luhu: false };
+  let onLinyiChat = true;
+  let nightMode = false;
+
+  let pangziLateStep = 0;
+  const pangziLateRows = pangziLateMessages.querySelectorAll('.msg-row');
+
+  let luhuLateStep = 0;
+  const luhuLateRows = luhuLateMessages.querySelectorAll('.msg-row');
+
+  let pangziNoonStep = 0;
+  const pangziNoonRows = pangziNoonMessages.querySelectorAll('.msg-row');
+
+  let luhuNoonStep = 0;
+  const luhuNoonRows = luhuNoonMessages.querySelectorAll('.msg-row');
+
+  let searchedBaiShui = false;
+  let searchedZhang = false;
+  let searchedLuhu = false;
+  let allSearchedDone = false;
+
+  let luhuNightDone = false;
+  let pangziTrapStage = false;
+  let pangziReplySent = false;
+  let chapterShown = false;
+
+  let audioCtx = null;
+  function playCreepySound() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(55, now);
+      osc.frequency.linearRampToValueAtTime(48, now + 1.2);
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.18, now + 0.15);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 1.5);
+      [0.15, 0.45].forEach((offset) => {
+        const hb = audioCtx.createOscillator();
+        hb.type = 'sine';
+        hb.frequency.setValueAtTime(70, now + offset);
+        hb.frequency.exponentialRampToValueAtTime(40, now + offset + 0.12);
+        const hg = audioCtx.createGain();
+        hg.gain.setValueAtTime(0.0001, now + offset);
+        hg.gain.linearRampToValueAtTime(0.14, now + offset + 0.02);
+        hg.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.2);
+        hb.connect(hg);
+        hg.connect(audioCtx.destination);
+        hb.start(now + offset);
+        hb.stop(now + offset + 0.25);
+      });
+    } catch (err) {}
+  }
+
+  // 只保留中文字符比较
+  function isTrapAnswer(str) {
+    const cleaned = str.replace(/[^\u4e00-\u9fa5]/g, '');
+    return cleaned === '好我马上来';
+  }
+
+  intro.addEventListener('click', () => {
+    intro.classList.add('hide');
+    phone.style.display = 'flex';
+    setTimeout(() => { intro.style.display = 'none'; }, 650);
+  });
+
+  function addMessage(who, text) {
+    const row = document.createElement('div');
+    row.className = 'msg-row ' + who;
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar ' + who;
+    avatar.textContent = who === 'me' ? '涵' : '艺';
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.textContent = text;
+    row.appendChild(avatar);
+    row.appendChild(bubble);
+    currentMessages.appendChild(row);
+    chatScroll.scrollTop = chatScroll.scrollHeight;
+  }
+
+  phone.addEventListener('click', () => {
+    if (!onLinyiChat) return;
+    if (wechatHome.style.display === 'flex') return;
+    if (pangziPage.style.display === 'flex') return;
+    if (luhuPage.style.display === 'flex') return;
+    if (momentsTransition.style.display === 'flex') return;
+    if (momentsPage.style.display === 'flex') return;
+    if (step < script.length) {
+      addMessage(script[step].who, script[step].text);
+      step++;
+      if (step >= script.length) tapHint.classList.add('hidden');
+    }
+  });
+
+  let historyOpened = false;
+  function tryOpenHistory() {
+    if (historyOpened) return;
+    if (chatScroll.scrollTop <= 0) {
+      historyOpened = true;
+      hiddenHistory.classList.add('open');
+      hiddenHistory.style.height = hiddenHistory.scrollHeight + 'px';
+      requestAnimationFrame(() => {
+        chatScroll.scrollTop = hiddenHistory.scrollHeight;
+      });
+    }
+  }
+  chatScroll.addEventListener('scroll', () => {
+    if (!historyOpened && chatScroll.scrollTop <= 0) tryOpenHistory();
+  }, { passive: true });
+
+  let touchStartY = 0;
+  chatScroll.addEventListener('touchstart', (e) => {
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+  chatScroll.addEventListener('touchmove', (e) => {
+    const dy = e.touches[0].clientY - touchStartY;
+    if (dy > 0 && chatScroll.scrollTop <= 0) tryOpenHistory();
+  }, { passive: true });
+
+  function checkAllVisited() {
+    if (nightMode) return;
+    if (visited.linyi && visited.pangzi && visited.luhu) {
+      momentsRedDot.classList.add('show');
+    }
+  }
+
+  chatBack.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onLinyiChat = false;
+    visited.linyi = true;
+    previewLinyi.textContent = '林艺，林艺？';
+    wechatHome.style.display = 'flex';
+    checkAllVisited();
+  });
+
+  document.querySelectorAll('.contact-item').forEach(item => {
+    item.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const contact = item.dataset.contact;
+      visited[contact] = true;
+
+      if (contact === 'linyi') {
+        wechatHome.style.display = 'none';
+        onLinyiChat = true;
+      } else if (contact === 'pangzi') {
+        pangziPage.style.display = 'flex';
+        if (!pangziNightMessages.classList.contains('show')) {
+          previewPangzi.textContent = '下次当面跟你说，要不要来开黑啊';
+        }
+        unreadPangzi.classList.remove('show');
+      } else if (contact === 'luhu') {
+        luhuPage.style.display = 'flex';
+        previewLuhu.textContent = '没事我看到你了，走走走撸串去';
+      }
+      checkAllVisited();
+    });
+  });
+
+  pangziPage.addEventListener('click', (e) => {
+    if (e.target.id === 'pangziReplyInput' || e.target.id === 'pangziReplySend') return;
+    if (e.target.classList.contains('link-text')) return;
+
+    if (pangziLateStep < pangziLateRows.length) {
+      pangziLateRows[pangziLateStep].classList.add('show');
+      pangziLateStep++;
+      pangziScroll.scrollTop = pangziScroll.scrollHeight;
+      return;
+    }
+
+    if (luhuNightDone && pangziNoonStep < pangziNoonRows.length) {
+      if (pangziNoonStep === 0 && pangziTime1234.style.display === 'none') {
+        pangziTime1234.style.display = 'block';
+        pangziScroll.scrollTop = pangziScroll.scrollHeight;
+        return;
+      }
+      pangziNoonRows[pangziNoonStep].classList.add('show');
+      pangziNoonStep++;
+      pangziScroll.scrollTop = pangziScroll.scrollHeight;
+
+      if (pangziNoonStep >= pangziNoonRows.length && !pangziTrapStage) {
+        pangziTrapStage = true;
+      }
+      return;
+    }
+
+    if (pangziTrapStage && !pangziTrapHint.classList.contains('shown')) {
+      pangziTrapHint.style.display = 'block';
+      pangziTrapHint.classList.add('shown');
+      pangziReplyBar.style.display = 'flex';
+      pangziDecorBar.style.display = 'none';
+      pangziScroll.scrollTop = pangziScroll.scrollHeight;
+      return;
+    }
+  });
+
+  pangziBack.addEventListener('click', (e) => {
+    e.stopPropagation();
+    pangziPage.style.display = 'none';
+    wechatHome.style.display = 'flex';
+    if (pangziLateStep >= pangziLateRows.length) {
+      previewPangzi.textContent = '链接2026';
+    }
+    if (pangziNoonStep >= pangziNoonRows.length) {
+      previewPangzi.textContent = '我靠橙子，这个面贼好吃，你快来！';
+    }
+  });
+
+  // 发送（capture + 不依赖 disabled）
+  pangziReplySend.addEventListener('click', (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (isTrapAnswer(pangziReplyInput.value)) {
+      pangziReplySent = true;
+      setTimeout(() => {
+        phone.style.display = 'none';
+        trapEnding.classList.add('show');
+      }, 1500);
+    }
+  }, true);
+
+  // 路虎聊天页
+  luhuPage.addEventListener('click', (e) => {
+    if (!allSearchedDone) return;
+
+    if (!luhuNightDone) {
+      if (luhuLateStep === 0 && luhuTime0301.style.display === 'none') {
+        luhuTime0301.style.display = 'block';
+        luhuScroll.scrollTop = luhuScroll.scrollHeight;
+        return;
+      }
+      if (luhuLateStep < luhuLateRows.length) {
+        luhuLateRows[luhuLateStep].classList.add('show');
+        luhuLateStep++;
+        luhuScroll.scrollTop = luhuScroll.scrollHeight;
+        return;
+      }
+      luhuNightDone = true;
+      luhuPage.style.display = 'none';
+      phone.style.display = 'none';
+      luhuBlackScreen.style.display = 'flex';
+      return;
+    }
+
+    if (luhuNightDone && pangziNoonStep >= pangziNoonRows.length && !pangziReplySent && luhuNoonStep < luhuNoonRows.length) {
+      if (luhuNoonStep === 0 && luhuTime1238.style.display === 'none') {
+        luhuTime1238.style.display = 'block';
+        luhuScroll.scrollTop = luhuScroll.scrollHeight;
+        return;
+      }
+      luhuNoonRows[luhuNoonStep].classList.add('show');
+      luhuNoonStep++;
+      luhuScroll.scrollTop = luhuScroll.scrollHeight;
+      return;
+    }
+
+    if (luhuNightDone && luhuNoonStep >= luhuNoonRows.length && !chapterShown) {
+      chapterShown = true;
+      phone.style.display = 'none';
+      chapterEnd.style.display = 'flex';
+    }
+  });
+
+  luhuBack.addEventListener('click', (e) => {
+    e.stopPropagation();
+    luhuPage.style.display = 'none';
+    wechatHome.style.display = 'flex';
+    if (luhuLateStep >= luhuLateRows.length) {
+      previewLuhu.textContent = '在吗';
+    }
+    if (luhuNoonStep >= luhuNoonRows.length) {
+      previewLuhu.textContent = '总之你要小心身边人，也不要都信我！';
+    }
+  });
+
+  luhuBlackScreen.addEventListener('click', () => {
+    luhuBlackScreen.style.display = 'none';
+    phone.style.display = 'flex';
+    onLinyiChat = false;
+    nightMode = true;
+    momentsRedDot.classList.remove('show');
+    wechatHome.style.display = 'flex';
+    previewLuhu.textContent = '在吗';
+  });
+
+  surveyLink.addEventListener('click', (e) => {
+    e.stopPropagation();
+    passwordError.textContent = '';
+    passwordInput.value = '';
+    passwordPage.style.display = 'flex';
+    passwordInput.focus();
+  });
+
+  function submitPassword() {
+    const val = passwordInput.value.trim();
+    if (val === '2026') {
+      passwordError.textContent = '';
+      passwordPage.style.display = 'none';
+      surveyPage.style.display = 'block';
+    } else {
+      passwordError.textContent = '密码不正确';
+    }
+  }
+  passwordSubmit.addEventListener('click', (e) => {
+    e.stopPropagation();
+    submitPassword();
+  });
+  passwordInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') submitPassword();
+  });
+
+  passwordBack.addEventListener('click', (e) => {
+    e.stopPropagation();
+    passwordPage.style.display = 'none';
+    pangziPage.style.display = 'flex';
+  });
+
+  momentsTab.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (nightMode) return;
+    if (!momentsRedDot.classList.contains('show')) return;
+    momentsTransition.style.display = 'flex';
+  });
+
+  momentsTransition.addEventListener('click', (e) => {
+    e.stopPropagation();
+    momentsTransition.style.display = 'none';
+    momentsPage.style.display = 'flex';
+  });
+
+  momentsBack.addEventListener('click', (e) => {
+    e.stopPropagation();
+    momentsPage.style.display = 'none';
+    ending.style.display = 'flex';
+    phone.style.display = 'none';
+  });
+
+  let nightStarted = false;
+  let nightStep = 0;
+
+  function showNightStep() {
+    nightLine1.classList.remove('show');
+    nightLine2.classList.remove('show');
+    nightLine3.classList.remove('show');
+    if (nightStep === 1) nightLine1.classList.add('show');
+    if (nightStep === 2) nightLine2.classList.add('show');
+    if (nightStep === 3) nightLine3.classList.add('show');
+  }
+
+  ending.addEventListener('click', () => {
+    ending.style.display = 'none';
+    nightScene.style.display = 'flex';
+    nightStarted = false;
+    nightStep = 0;
+    nightLine1.classList.remove('show');
+    nightLine2.classList.remove('show');
+    nightLine3.classList.remove('show');
+  });
+
+  nightScene.addEventListener('click', () => {
+    if (!nightStarted) {
+      nightStarted = true;
+      nightStep = 1;
+      showNightStep();
+      return;
+    }
+    if (nightStep < 3) {
+      nightStep++;
+      showNightStep();
+    } else {
+      nightScene.style.display = 'none';
+      doorScene.style.display = 'flex';
+    }
+  });
+
+  doorScene.addEventListener('click', () => {
+    doorGlass.classList.add('look-out');
+    setTimeout(() => {
+      doorScene.style.display = 'none';
+      corridorView.style.display = 'block';
+    }, 500);
+  });
+
+  corridorView.addEventListener('click', () => {
+    corridorView.style.display = 'none';
+    corridorMonologue.style.display = 'flex';
+  });
+
+  corridorMonologue.addEventListener('click', () => {
+    corridorMonologue.style.display = 'none';
+    phoneOutro.style.display = 'flex';
+  });
+
+  phoneOutro.addEventListener('click', () => {
+    phoneOutro.style.display = 'none';
+    phone.style.display = 'flex';
+
+    document.querySelector('.status-bar .time').textContent = '02:47';
+    document.querySelector('.status-bar .right span').textContent = '63%';
+    document.querySelector('.battery-fill').style.width = '63%';
+
+    onLinyiChat = false;
+    nightMode = true;
+    momentsRedDot.classList.remove('show');
+    wechatHome.style.display = 'flex';
+
+    pangziNightMessages.classList.add('show');
+    unreadPangzi.classList.add('show');
+    previewPangzi.textContent = '胖子给我发消息了？';
+  });
+
+  toSearchBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    surveyPage.style.display = 'none';
+    searchPage.style.display = 'block';
+    searchMsg.textContent = '';
+    searchResults.innerHTML = '';
+  });
+
+  backToSurveyBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    searchPage.style.display = 'none';
+    surveyPage.style.display = 'block';
+  });
+
+  backToChatBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    surveyPage.style.display = 'none';
+    phone.style.display = 'flex';
+    onLinyiChat = false;
+    nightMode = true;
+    wechatHome.style.display = 'flex';
+  });
+
+  const articles = {
+    '白水中学': {
+      title: 'XX市白水中学荣获文明校园二等奖',
+      text: 'XX市白水中学荣获文明校园二等奖。该奖项由市精神文明建设指导委员会组织评选，经学校自主申报、区县初评推荐、市级综合考核与社会公示等程序产生。评审指标体系涵盖思想道德建设、领导班子建设、教师队伍建设、校园文化建设、优美环境建设及活动阵地建设等维度，采用材料审核与实地考察相结合的方式量化打分。白水中学在本次评选中位列二等奖序列，反映出该校在德育实践与校园文化建构方面具备一定的规范化水平，但距一等奖所要求的示范引领层级尚存提升空间。\n\n据知情者转述，市级考核组实地考察当日，校方原定安排参观新建的德育展室与心理咨询中心，考察组一名带队领导临时提出要查看未列入申报材料的区域，被校方陪同人员以准备不充足等理由婉拒。此事未构成足以降级的硬性扣分项。',
+      time: '2026.05.01'
+    },
+    '张建国': {
+      title: '白水中学文明校园创建工作表彰决定',
+      text: '白水中学张建国张校长在文明校园创建工作中表现突出，亲自部署、靠前指挥，统筹推进思想道德建设与校园文化建构，为学校获评二等奖发挥了关键作用。其工作作风务实，组织协调有力，展现出较强的管理能力与责任担当。鉴于白水中学部分申报区域尚处建设阶段、相关材料完整性有待补充，主管部门决定择日再察，具体时间另行通知。',
+      time: '2026.05.04'
+    },
+    '路虎': {
+      title: 'UM0p白水中学调查组',
+      text: '2026年7月21号，白水中学调查组正式成立，我负责核查环境，按建筑图纸逐层比对。教学楼、实验楼、宿舍区、食堂等申报区域内设施与材料基本吻合。\n\n2026年9月3号21时43分，目随教导张主任去往器材室，其于22时38分空手而出。\n\n调查器材室，发现隐蔽的侧门，计划理清教师出行规律，再于无人时进去查看。',
+      time: '2026.09.05',
+      needPassword: true
+    }
+  };
+
+  function checkAllSearched() {
+    if (searchedBaiShui && searchedZhang && searchedLuhu) {
+      allSearchedDone = true;
+    }
+  }
+
+  function doSearch() {
+    const q = searchInput.value.trim();
+    searchResults.innerHTML = '';
+    if (!q) {
+      searchMsg.textContent = '您的搜索内容为空';
+      return;
+    }
+    if (articles[q]) {
+      searchMsg.textContent = '';
+      const item = document.createElement('div');
+      item.className = 'search-result-item';
+      item.innerHTML = '<div class="search-result-title">' + articles[q].title + '</div><div class="search-result-sub">点击查看</div>';
+      item.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        openArticle(q);
+      });
+      searchResults.appendChild(item);
+    } else {
+      searchMsg.textContent = '未找到相关文件';
+    }
+  }
+
+  searchBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    doSearch();
+  });
+  searchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') doSearch();
+  });
+
+  function openArticle(key) {
+    const a = articles[key];
+    if (a.needPassword) {
+      downPasswordError.textContent = '';
+      downPasswordInput.value = '';
+      downPasswordPage.style.display = 'flex';
+      downPasswordInput.focus();
+      return;
+    }
+    articleTitle.textContent = a.title;
+    articleText.textContent = a.text;
+    articleTime.textContent = a.time;
+    articlePage.style.display = 'block';
+
+    if (key === '白水中学') searchedBaiShui = true;
+    if (key === '张建国') searchedZhang = true;
+    checkAllSearched();
+  }
+
+  backToSearchBtn1.addEventListener('click', (e) => {
+    e.stopPropagation();
+    articlePage.style.display = 'none';
+    searchPage.style.display = 'block';
+  });
+
+  backToSearchBtn2.addEventListener('click', (e) => {
+    e.stopPropagation();
+    darkRedPage.style.display = 'none';
+    searchPage.style.display = 'block';
+  });
+
+  function submitDownPassword() {
+    const val = downPasswordInput.value.trim();
+    if (val === 'down101') {
+      downPasswordError.textContent = '';
+      downPasswordPage.style.display = 'none';
+      darkRedText.textContent = articles['路虎'].text;
+      darkRedPage.style.display = 'block';
+      playCreepySound();
+      searchedLuhu = true;
+      checkAllSearched();
+    } else {
+      downPasswordError.textContent = '密码不正确';
+    }
+  }
+  downPasswordSubmit.addEventListener('click', (e) => {
+    e.stopPropagation();
+    submitDownPassword();
+  });
+  downPasswordInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') submitDownPassword();
+  });
+
+  downPasswordBack.addEventListener('click', (e) => {
+    e.stopPropagation();
+    downPasswordPage.style.display = 'none';
+    searchPage.style.display = 'block';
+  });
+
+  trapReplayBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    location.reload();
+  });
+  chapterReplayBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    location.reload();
+  });
+
+})();
+</script>
+</body>
+</html>
